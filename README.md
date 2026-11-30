@@ -6,8 +6,8 @@ Convierte objetivos ambiciosos en pequeñas acciones diarias. Basada en la filos
 ## Qué hace
 
 - **Panel de inicio**: saludo, progreso del día, racha, cumplimiento semanal con comparación justa, siguiente paso, próximos hitos y actividad reciente.
-- **Asistente de objetivos en 6 pasos**: qué, por qué, plazo, tiempo diario, nivel actual y generación del plan.
-- **Desglose del objetivo**: plan jerárquico Objetivo → Fases → Hitos, hábitos y acciones. Editable antes y después de activarlo (añadir, borrar, cambiar frecuencia, dificultad, duración, reordenar fases, suavizar o endurecer todo el plan, regenerar).
+- **Asistente de objetivos en 5 pasos**: qué, por qué, plazo, preguntas adaptadas a ese objetivo (las genera la IA) y plan.
+- **Desglose del objetivo con IA**: plan jerárquico Objetivo → Fases → Hitos, hábitos y acciones. Editable antes y después de activarlo (añadir, borrar, cambiar frecuencia, dificultad, duración opcional, reordenar fases, regenerar). Sin IA, el plan se crea a mano.
 - **Hábitos diarios**: marcar y desmarcar con microanimación, registrar días anteriores, rachas por hábito, pausar, editar, eliminar con «Deshacer», historial individual.
 - **Seguimiento por objetivo**: progreso total, fases, hitos, constancia de 30 días, evolución semanal y fecha estimada (sólo cuando hay datos suficientes).
 - **Fases progresivas**: los hábitos de cada fase se activan al llegar a ella; al cerrarla eliges cuáles mantener.
@@ -36,7 +36,7 @@ Requiere Node 20 o superior.
 | Componentes | Primitivas estilo shadcn/ui sobre Radix (`src/components/ui`) |
 | Iconos / gráficos | Lucide, Recharts |
 | Estado y persistencia | Zustand + `localStorage` versionado (`src/lib/store`) |
-| IA (opcional) | API de Anthropic, salida estructurada validada con Zod (`src/lib/ai`, `src/app/api/plan`) |
+| IA | Google Gemini (gratis) o Claude (de pago), salida estructurada validada con Zod (`src/lib/ai`, `src/app/api/plan`) |
 | Cuentas (opcional) | Supabase Auth + Postgres con RLS (`src/lib/supabase`, `supabase/migrations`) |
 
 ```
@@ -49,8 +49,8 @@ src/
     types.ts        modelo de dominio (entidades normalizadas = tablas)
     store/          estado, acciones y persistencia
     stats.ts        cálculos derivados (rachas, cumplimiento, progreso, estimaciones)
-    planner/        generador por plantillas + cliente de generación
-    ai/             integración con el modelo de lenguaje (servidor)
+    planner/        esquemas y cliente de generación
+    ai/             instrucciones, proveedores y casos de uso de IA (servidor)
     supabase/       cliente y sincronización
 supabase/migrations/0001_init.sql   esquema relacional con RLS
 ```
@@ -59,17 +59,31 @@ Las estadísticas no se almacenan: se calculan siempre a partir de los registros
 
 ### Generación de planes
 
-- **Plantillas Kaizen (por defecto, sin IA)**: detecta el tipo de objetivo (idiomas, programación, forma física, carrera, ahorro, lectura, negocio, escritura, música, bienestar, carrera profesional, relaciones o genérico), extrae cifras del texto (p. ej. «10.000 €», «24 libros») y escala los minutos al tiempo disponible: la fase 1 usa ~70 % del tiempo, la 2 ~85 % y la 3 el 100 %. La interfaz indica siempre que el plan viene de plantillas.
-- **IA**: si el servidor tiene `ANTHROPIC_API_KEY`, el asistente ofrece generar el plan con Claude. Si no, la opción aparece desactivada y explicada. Nunca se simula.
+1. La persona escribe el objetivo, el porqué y el plazo.
+2. La IA hace 2-4 preguntas pensadas para ese objetivo concreto (no hay preguntas fijas de nivel ni de tiempo diario).
+3. La IA genera el plan; la app valida la estructura y ajusta las semanas al plazo.
+4. La persona lo revisa y edita antes de activarlo.
+
+Los hábitos pueden no tener duración (p. ej. «beber un vaso de agua al despertar»). Sin IA configurada no se simula nada: la app lo indica y permite crear el plan a mano.
+
+Las instrucciones del modelo están en `src/lib/ai/prompts.ts`. Cualquier cambio debe pasar la batería de pruebas:
+
+```bash
+GEMINI_API_KEY=... npm run eval:ia     # 8 objetivos variados → docs/evaluacion-ia.md
+```
 
 ## Activar servicios externos
 
 Copia `.env.example` como `.env.local`.
 
-### IA (Anthropic)
-1. Crea una clave en la consola de Anthropic.
-2. Define `ANTHROPIC_API_KEY` en el entorno del servidor y reinicia.
+### IA (Google Gemini, gratis)
+1. Entra en Google AI Studio → «Get API key» → «Create API key».
+2. Define `GEMINI_API_KEY` en el servidor (en Vercel: Settings → Environment Variables) y vuelve a desplegar.
 3. Comprueba el estado en Configuración → Integraciones (o `GET /api/plan`).
+
+Modelo por defecto: `gemini-flash-latest` (cámbialo con `GEMINI_MODEL`). El plan gratuito tiene límites diarios que Google no publica de forma fija; crear un objetivo gasta 2 peticiones.
+
+Alternativa de pago: `ANTHROPIC_API_KEY` (Claude). Si hay dos claves, `AI_PROVIDER=gemini|anthropic` decide.
 
 ### Supabase (cuentas y sincronización)
 1. Crea un proyecto en Supabase.
@@ -79,4 +93,4 @@ Copia `.env.example` como `.env.local`.
 
 Con sesión iniciada, al entrar se descargan los datos remotos (o se suben los locales si la cuenta está vacía) y cada cambio se sube con 1,5 s de retardo. Sin Supabase todo funciona en local.
 
-> La sincronización con Supabase está implementada pero **no se ha probado contra un proyecto real** en este entorno (no había credenciales). La parte local, la IA desactivada y todas las páginas sí se han probado en navegador.
+> La sincronización con Supabase está implementada pero **no se ha probado contra un proyecto real** en este entorno (no había credenciales). La parte local, el modo sin IA y todas las páginas sí se han probado en navegador.

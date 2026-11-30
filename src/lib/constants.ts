@@ -9,7 +9,7 @@ import {
   Sprout,
   type LucideIcon,
 } from "lucide-react";
-import type { Category, Difficulty, Level, Priority } from "./types";
+import type { Category, Difficulty, Priority } from "./types";
 
 export const CATEGORIES: Record<
   Category,
@@ -74,12 +74,6 @@ export const PRIORITIES: Record<Priority, { label: string; dot: string }> = {
   high: { label: "Alta", dot: "bg-danger" },
 };
 
-export const LEVELS: Record<Level, { label: string; hint: string }> = {
-  beginner: { label: "Desde cero", hint: "Empiezo sin experiencia o casi sin ella." },
-  intermediate: { label: "Con algo de base", hint: "Ya he dado los primeros pasos." },
-  advanced: { label: "Avanzado", hint: "Tengo una base sólida y quiero ir más lejos." },
-};
-
 export const DIFFICULTIES: Record<Difficulty, { label: string; short: string }> = {
   1: { label: "Fácil", short: "Fácil" },
   2: { label: "Media", short: "Media" },
@@ -90,8 +84,6 @@ export const WEEKDAYS_SHORT = ["D", "L", "M", "X", "J", "V", "S"];
 export const WEEKDAYS_LABEL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 /** Orden de lunes a domingo para la UI */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
-
-export const DAILY_MINUTE_OPTIONS = [10, 15, 20, 30, 45, 60, 90];
 
 export const TIMEFRAME_OPTIONS = [
   { weeks: 4, label: "1 mes" },

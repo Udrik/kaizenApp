@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { CATEGORIES, CATEGORY_ORDER, LEVELS, PRIORITIES } from "@/lib/constants";
+import { CATEGORIES, CATEGORY_ORDER, PRIORITIES } from "@/lib/constants";
 import { useStore, type GoalFormValues } from "@/lib/store";
-import type { Goal, Level, Priority } from "@/lib/types";
+import type { Goal, Priority } from "@/lib/types";
 
 export function GoalFormDialog({
   goal,
@@ -29,8 +29,7 @@ export function GoalFormDialog({
     priority: goal.priority,
     motivation: goal.motivation,
     outcome: goal.outcome,
-    dailyMinutes: goal.dailyMinutes,
-    level: goal.level,
+    context: goal.context ?? [],
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof GoalFormValues>(k: K, val: GoalFormValues[K]) => {
@@ -43,7 +42,6 @@ export function GoalFormDialog({
     if (v.title.trim().length < 3) e.title = "Al menos 3 caracteres.";
     if (!v.startDate) e.startDate = "Indica la fecha de inicio.";
     if (v.deadline && v.deadline <= v.startDate) e.deadline = "Debe ser posterior a la fecha de inicio.";
-    if (!Number.isFinite(v.dailyMinutes) || v.dailyMinutes < 5) e.dailyMinutes = "Mínimo 5 minutos.";
     setErrors(e);
     if (Object.keys(e).length) return;
     updateGoal(goal.id, { ...v, title: v.title.trim(), description: v.description.trim() });
@@ -97,25 +95,6 @@ export function GoalFormDialog({
                 aria-invalid={!!errors.deadline}
                 onChange={(e) => set("deadline", e.target.value || null)}
               />
-            </Field>
-            <Field label="Minutos al día" htmlFor="eg-min" error={errors.dailyMinutes}>
-              <Input
-                id="eg-min"
-                type="number"
-                min={5}
-                max={480}
-                value={Number.isFinite(v.dailyMinutes) ? v.dailyMinutes : ""}
-                onChange={(e) => set("dailyMinutes", parseInt(e.target.value, 10))}
-              />
-            </Field>
-            <Field label="Nivel actual" htmlFor="eg-level">
-              <Select id="eg-level" value={v.level} onChange={(e) => set("level", e.target.value as Level)}>
-                {(Object.keys(LEVELS) as Level[]).map((l) => (
-                  <option key={l} value={l}>
-                    {LEVELS[l].label}
-                  </option>
-                ))}
-              </Select>
             </Field>
           </div>
           <Field label="Motivación personal" htmlFor="eg-mot" optional>

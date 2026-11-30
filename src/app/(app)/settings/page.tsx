@@ -11,9 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Field, Input, Select } from "@/components/ui/input";
+import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { DAILY_MINUTE_OPTIONS } from "@/lib/constants";
 import { relativeTime, todayISO } from "@/lib/dates";
 import { buildDemoSnapshot } from "@/lib/demo";
 import { getSnapshot, isValidSnapshot, SCHEMA_VERSION, useStore } from "@/lib/store";
@@ -120,17 +119,6 @@ export default function SettingsPage() {
           />
         </Section>
 
-        <Section title="Planes" description="Valores por defecto al crear un objetivo nuevo.">
-          <Field label="Tiempo diario disponible" htmlFor="s-min" className="max-w-56">
-            <Select id="s-min" value={prefs.defaultDailyMinutes} onChange={(e) => setPrefs({ defaultDailyMinutes: parseInt(e.target.value, 10) })}>
-              {DAILY_MINUTE_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {m} minutos
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </Section>
 
         <Section title="Integraciones" description="Servicios externos opcionales. La app funciona sin ellos.">
           <Row
@@ -139,8 +127,8 @@ export default function SettingsPage() {
               ai === null
                 ? "Comprobando…"
                 : ai.available
-                  ? `Conectada (modelo ${ai.model}). Disponible en el asistente de objetivos.`
-                  : "No conectada. Define ANTHROPIC_API_KEY en el servidor para generar planes personalizados con IA."
+                  ? `Conectada: ${ai.provider === "gemini" ? "Google Gemini" : "Claude (Anthropic)"} · ${ai.model}. Hace las preguntas y desglosa tus objetivos.`
+                  : "No conectada. Sin IA puedes crear los planes a mano. Para activarla, define GEMINI_API_KEY en el servidor (clave gratuita de Google AI Studio)."
             }
           >
             <Badge variant={ai?.available ? "accent" : "outline"}>

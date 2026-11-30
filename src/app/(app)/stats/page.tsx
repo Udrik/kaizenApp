@@ -162,7 +162,7 @@ export default function StatsPage() {
         <Tile icon={BarChart3} label="Cumplimiento" value={`${Math.round(s.total.rate * 100)}%`} sub={<Delta value={s.delta} />} />
         <Tile icon={Sprout} label="Hábitos completados" value={formatNumber(s.total.done)} sub={`de ${formatNumber(s.total.scheduled)} programados`} />
         <Tile icon={Flame} label="Días activos" value={`${s.activeDays}`} sub={`de ${s.days.length} días`} />
-        <Tile icon={Clock} label="Tiempo invertido" value={formatMinutes(s.minutes)} sub="según la duración de cada hábito" />
+        <Tile icon={Clock} label="Tiempo invertido" value={formatMinutes(s.minutes)} sub="en hábitos con duración" />
       </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">

@@ -28,7 +28,7 @@ export function HabitFormDialog({
   const [value, setValue] = useState<HabitFieldValues>(
     habit
       ? { title: habit.title, description: habit.description, minutes: habit.minutes, frequency: habit.frequency, difficulty: habit.difficulty }
-      : { title: "", description: "", minutes: 10, frequency: { type: "daily", days: [] }, difficulty: 1 },
+      : { title: "", description: "", minutes: 0, frequency: { type: "daily", days: [] }, difficulty: 1 },
   );
   const [goalId, setGoalId] = useState<string | null>(habit?.goalId ?? defaultGoalId);
   const [touched, setTouched] = useState(false);

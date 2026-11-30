@@ -17,7 +17,7 @@ export interface HabitFieldValues {
 export function validateHabit(v: HabitFieldValues) {
   const errors: Partial<Record<keyof HabitFieldValues, string>> = {};
   if (v.title.trim().length < 2) errors.title = "Escribe un nombre concreto para el hábito.";
-  if (!Number.isFinite(v.minutes) || v.minutes < 0 || v.minutes > 480) errors.minutes = "Entre 0 y 480 minutos.";
+  if (!Number.isFinite(v.minutes) || v.minutes < 0 || v.minutes > 480) errors.minutes = "Indica entre 1 y 480 minutos.";
   if (v.frequency.type === "custom" && v.frequency.days.length === 0) errors.frequency = "Elige al menos un día.";
   return errors;
 }
@@ -103,29 +103,48 @@ export function HabitFields({
           maxLength={300}
         />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Minutos" htmlFor={`${idPrefix}-min`} error={errors.minutes} hint="0 = sin duración fija">
-          <Input
-            id={`${idPrefix}-min`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={480}
-            value={Number.isFinite(value.minutes) ? value.minutes : ""}
-            aria-invalid={!!errors.minutes}
-            onChange={(e) => set("minutes", e.target.value === "" ? NaN : parseInt(e.target.value, 10))}
+      <Field label="Duración" error={errors.minutes}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented<"none" | "timed">
+            ariaLabel="¿Tiene duración?"
+            value={value.minutes > 0 || Number.isNaN(value.minutes) ? "timed" : "none"}
+            onChange={(v) => set("minutes", v === "none" ? 0 : 10)}
+            options={[
+              { value: "none", label: "Sin duración" },
+              { value: "timed", label: "Con tiempo" },
+            ]}
           />
-        </Field>
-        <Field label="Dificultad">
-          <Segmented<Difficulty>
-            ariaLabel="Dificultad"
-            value={value.difficulty}
-            onChange={(d) => set("difficulty", d)}
-            options={([1, 2, 3] as Difficulty[]).map((d) => ({ value: d, label: DIFFICULTIES[d].label }))}
-            className="w-full"
-          />
-        </Field>
-      </div>
+          {(value.minutes > 0 || Number.isNaN(value.minutes)) && (
+            <div className="flex items-center gap-2">
+              <Input
+                id={`${idPrefix}-min`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={480}
+                className="w-24"
+                aria-label="Minutos"
+                value={Number.isFinite(value.minutes) ? value.minutes : ""}
+                aria-invalid={!!errors.minutes}
+                onChange={(e) => set("minutes", e.target.value === "" ? NaN : parseInt(e.target.value, 10))}
+              />
+              <span className="text-sm text-fg-muted">min</span>
+            </div>
+          )}
+        </div>
+        <p className="mt-1.5 text-xs text-fg-muted">
+          Sin duración para acciones puntuales, como beber un vaso de agua al despertar.
+        </p>
+      </Field>
+      <Field label="Dificultad">
+        <Segmented<Difficulty>
+          ariaLabel="Dificultad"
+          value={value.difficulty}
+          onChange={(d) => set("difficulty", d)}
+          options={([1, 2, 3] as Difficulty[]).map((d) => ({ value: d, label: DIFFICULTIES[d].label }))}
+          className="w-full sm:w-auto"
+        />
+      </Field>
       <Field label="Frecuencia" error={errors.frequency}>
         <FrequencyPicker value={value.frequency} onChange={(f) => set("frequency", f)} />
       </Field>

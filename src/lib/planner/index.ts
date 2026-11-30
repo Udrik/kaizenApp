@@ -1,42 +1,49 @@
 "use client";
 
-import type { PlanDraft, PlanInput } from "../types";
-import { generateTemplatePlan } from "./templates";
+import type { Category, ClarifyingQuestion, PlanDraft, PlanInput } from "../types";
+import type { QuestionsInput } from "./schema";
 
-export { dailyLoad, detectTemplate, generateTemplatePlan, scalePlan, splitWeeks, suggestCategory } from "./templates";
-
-export type PlannerMode = "template" | "ai";
+export { dailyLoad, scalePlan, weeksBetween } from "./utils";
 
 export interface AiStatus {
   available: boolean;
+  provider: "gemini" | "anthropic" | null;
   model: string | null;
 }
 
 let statusPromise: Promise<AiStatus> | null = null;
 
 export function fetchAiStatus(): Promise<AiStatus> {
+  const offline: AiStatus = { available: false, provider: null, model: null };
   statusPromise ??= fetch("/api/plan", { cache: "no-store" })
-    .then((r) => (r.ok ? (r.json() as Promise<AiStatus>) : { available: false, model: null }))
-    .catch(() => ({ available: false, model: null }));
+    .then((r) => (r.ok ? (r.json() as Promise<AiStatus>) : offline))
+    .catch(() => offline);
   return statusPromise;
 }
 
-/**
- * Punto único de generación de planes. La IA se usa sólo si está realmente
- * configurada en el servidor; nunca se simula.
- */
-export async function generatePlan(input: PlanInput, mode: PlannerMode): Promise<PlanDraft> {
-  if (mode === "template") {
-    // Pequeña espera para que la transición se perciba (el cálculo es instantáneo).
-    await new Promise((r) => setTimeout(r, 650));
-    return generateTemplatePlan(input);
+async function post<T>(url: string, body: unknown, fallbackError: string): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error("Sin conexión. Comprueba tu red e inténtalo de nuevo.");
   }
-  const res = await fetch("/api/plan", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const json = (await res.json().catch(() => ({}))) as { plan?: PlanDraft; error?: string };
-  if (!res.ok || !json.plan) throw new Error(json.error ?? "No se pudo generar el plan con IA.");
-  return json.plan;
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? fallbackError);
+  return json;
+}
+
+/** Preguntas adaptadas al objetivo (requiere IA en el servidor). */
+export function fetchQuestions(input: QuestionsInput) {
+  return post<{ category: Category; questions: ClarifyingQuestion[] }>(
+    "/api/plan/questions",
+    input,
+    "No se pudieron generar las preguntas.",
+  );
+}
+
+/** Genera el plan con IA. Nunca se simula: sin IA se crea a mano. */
+export async function generatePlan(input: PlanInput): Promise<PlanDraft> {
+  const { plan } = await post<{ plan: PlanDraft }>("/api/plan", input, "No se pudo generar el plan.");
+  return plan;
 }

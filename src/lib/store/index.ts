@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { nowTs, todayISO, tsToDate } from "../dates";
 import type {
   Action,
+  ContextAnswer,
   ActivityEvent,
   ActivityKind,
   Category,
@@ -16,7 +17,6 @@ import type {
   HabitLog,
   ID,
   ISODate,
-  Level,
   Milestone,
   Phase,
   PlanDraft,
@@ -27,7 +27,7 @@ import type {
 import { uid } from "../utils";
 
 export const STORAGE_KEY = "kaizen:data";
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface DataSnapshot {
   goals: Goal[];
@@ -50,8 +50,7 @@ export interface GoalFormValues {
   priority: Priority;
   motivation: string;
   outcome: string;
-  dailyMinutes: number;
-  level: Level;
+  context: ContextAnswer[];
 }
 
 export interface HabitFormValues {
@@ -112,7 +111,6 @@ export const DEFAULT_PREFS: Preferences = {
   name: "",
   theme: "system",
   onboarded: false,
-  defaultDailyMinutes: 30,
 };
 
 export const EMPTY_SNAPSHOT: DataSnapshot = {
@@ -533,7 +531,10 @@ export const useStore = create<Store>()(
           events: s.events.filter((e) => e.refId !== id),
         })),
 
-      replaceAll: (snapshot) => set({ ...EMPTY_SNAPSHOT, ...snapshot, prefs: { ...DEFAULT_PREFS, ...snapshot.prefs } }),
+      replaceAll: (snapshot) => {
+        const s = migrateSnapshot(snapshot);
+        set({ ...EMPTY_SNAPSHOT, ...s, prefs: { ...DEFAULT_PREFS, ...s.prefs } });
+      },
 
       resetAll: () => set({ ...EMPTY_SNAPSHOT, prefs: { ...DEFAULT_PREFS, theme: get().prefs.theme } }),
     }),
@@ -553,7 +554,7 @@ export const useStore = create<Store>()(
         prefs: s.prefs,
       }),
       // Punto de extensión para futuras versiones del esquema.
-      migrate: (persisted) => persisted as DataSnapshot,
+      migrate: (persisted) => migrateSnapshot(persisted as DataSnapshot),
     },
   ),
 );
@@ -571,6 +572,23 @@ export function getSnapshot(): DataSnapshot {
     reviews: s.reviews,
     prefs: s.prefs,
   };
+}
+
+/**
+ * Migraciones del esquema local.
+ * v1 → v2: los objetivos pierden «nivel» y «minutos al día» (ahora la IA
+ * pregunta lo que importa para cada objetivo) y ganan «context».
+ */
+export function migrateSnapshot(snap: DataSnapshot): DataSnapshot {
+  const goals = (snap.goals ?? []).map((g) => {
+    const rest = { ...g } as Goal & { dailyMinutes?: number; level?: string };
+    delete rest.dailyMinutes;
+    delete rest.level;
+    return { ...rest, context: Array.isArray(rest.context) ? rest.context : [] } as Goal;
+  });
+  const prefs = { ...DEFAULT_PREFS, ...snap.prefs } as Preferences & { defaultDailyMinutes?: number };
+  delete prefs.defaultDailyMinutes;
+  return { ...snap, goals, prefs };
 }
 
 export function isValidSnapshot(x: unknown): x is DataSnapshot {

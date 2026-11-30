@@ -9,9 +9,11 @@ import {
   Flag,
   Hourglass,
   Layers,
+  MessageCircle,
   MoreHorizontal,
   Pause,
   Pencil,
+  PenLine,
   Play,
   Quote,
   RefreshCw,
@@ -31,7 +33,7 @@ import { CategoryIcon } from "@/components/goals/goal-card";
 import { GoalFormDialog } from "@/components/goals/goal-form-dialog";
 import { PhaseCompleteDialog } from "@/components/goals/phase-complete-dialog";
 import { cleanPlan, PlanEditor, planIsValid } from "@/components/goals/plan-editor";
-import { GeneratingState, PlannerChoice, SourceNote, useAiStatus } from "@/components/goals/plan-generation";
+import { AiUnavailable, GeneratingState, SourceNote, useAiStatus } from "@/components/goals/plan-generation";
 import { goalToDraft, PhaseItems, PlanView, phaseItemsProgress } from "@/components/goals/plan-view";
 import { HabitRow } from "@/components/habits/habit-item";
 import { useToggleHabit } from "@/components/habits/use-toggle-habit";
@@ -53,7 +55,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { CATEGORIES, PRIORITIES } from "@/lib/constants";
 import { addDaysISO, diffDays, fmt, longDate, shortDate, weekStartISO } from "@/lib/dates";
 import { useStatsCtx, useToday } from "@/lib/hooks";
-import { generatePlan, type PlannerMode } from "@/lib/planner";
+import { generatePlan } from "@/lib/planner";
 import {
   adherenceLabel,
   goalAdherence,
@@ -92,7 +94,6 @@ function PlanTab({ goal }: { goal: Goal }) {
   const applyPlan = useStore((s) => s.applyPlan);
   const ai = useAiStatus();
   const hasPlan = phases.some((p) => p.goalId === goal.id);
-  const [mode, setMode] = useState<PlannerMode>("template");
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [isRegeneration, setIsRegeneration] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -107,15 +108,14 @@ function PlanTab({ goal }: { goal: Goal }) {
     [phases, goal.id],
   );
 
-  const generate = async (m: PlannerMode) => {
+  const generate = async () => {
     setGenerating(true);
     setGenError(null);
     try {
       const today = new Date().toISOString().slice(0, 10);
       const start = goal.startDate > today ? goal.startDate : today;
       const totalWeeks = goal.deadline ? Math.max(3, Math.round(diffDays(goal.deadline, start) / 7)) : 12;
-      const plan = await generatePlan(
-        {
+      const plan = await generatePlan({
           title: goal.title,
           description: goal.description,
           category: goal.category,
@@ -124,11 +124,8 @@ function PlanTab({ goal }: { goal: Goal }) {
           startDate: start,
           deadline: goal.deadline,
           totalWeeks,
-          dailyMinutes: goal.dailyMinutes,
-          level: goal.level,
-        },
-        m,
-      );
+          answers: goal.context ?? [],
+        });
       setDraft(plan);
     } catch (e) {
       setGenError(e instanceof Error ? e.message : "No se pudo generar el plan.");
@@ -156,7 +153,7 @@ function PlanTab({ goal }: { goal: Goal }) {
   if (generating)
     return (
       <Card>
-        <GeneratingState mode={mode} />
+        <GeneratingState />
       </Card>
     );
 
@@ -176,7 +173,7 @@ function PlanTab({ goal }: { goal: Goal }) {
             Al guardar, este plan sustituirá al actual. Los hábitos con historial se archivan para conservar tus estadísticas.
           </p>
         )}
-        <PlanEditor plan={draft} onChange={setDraft} phaseStatus={phaseStatus} dailyMinutes={goal.dailyMinutes} />
+        <PlanEditor plan={draft} onChange={setDraft} phaseStatus={phaseStatus} />
         <div className="sticky bottom-[72px] z-10 -mx-4 flex justify-end gap-2 border-t border-border bg-bg/90 px-4 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 lg:bottom-0">
           <Button
             variant="outline"
@@ -206,19 +203,22 @@ function PlanTab({ goal }: { goal: Goal }) {
           </p>
         </div>
         <div className="mx-auto mt-6 max-w-xl space-y-4">
-          <PlannerChoice value={mode} onChange={setMode} ai={ai} />
+          {ai && !ai.available && <AiUnavailable />}
           {genError && (
             <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
               {genError}
             </p>
           )}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button size="lg" className="sm:flex-1" onClick={() => generate(mode)}>
-              <Sparkles /> Desglosar objetivo
-            </Button>
+            {ai?.available && (
+              <Button size="lg" className="sm:flex-1" onClick={() => generate()}>
+                <Sparkles /> Desglosar objetivo
+              </Button>
+            )}
             <Button
               size="lg"
-              variant="outline"
+              variant={ai?.available ? "outline" : "primary"}
+              className={ai?.available ? undefined : "sm:flex-1"}
               onClick={() =>
                 setDraft({
                   summary: "",
@@ -227,7 +227,7 @@ function PlanTab({ goal }: { goal: Goal }) {
                 })
               }
             >
-              Crear a mano
+              <PenLine /> Crear a mano
             </Button>
           </div>
         </div>
@@ -241,9 +241,11 @@ function PlanTab({ goal }: { goal: Goal }) {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <SourceNote source={goal.planSource ?? "manual"} />
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setConfirmRegen(true)}>
-            <RefreshCw /> Regenerar
-          </Button>
+          {ai?.available && (
+            <Button variant="outline" size="sm" onClick={() => setConfirmRegen(true)}>
+              <RefreshCw /> Regenerar
+            </Button>
+          )}
           <Button size="sm" onClick={() => setDraft(goalToDraft(goal.id, getSnapshot()))}>
             <Pencil /> Editar plan
           </Button>
@@ -282,16 +284,11 @@ function PlanTab({ goal }: { goal: Goal }) {
         open={confirmRegen}
         onOpenChange={setConfirmRegen}
         title="¿Regenerar el plan?"
-        description={
-          <div className="space-y-3">
-            <p>Generaremos un plan nuevo con los datos actuales del objetivo. Podrás revisarlo antes de que sustituya al actual.</p>
-            <PlannerChoice value={mode} onChange={setMode} ai={ai} />
-          </div>
-        }
+        description="La IA generará un plan nuevo con los datos y respuestas de este objetivo. Podrás revisarlo antes de que sustituya al actual."
         confirmLabel="Generar propuesta"
         onConfirm={() => {
           setIsRegeneration(true);
-          void generate(mode);
+          void generate();
         }}
       />
     </div>
@@ -590,6 +587,21 @@ export function GoalDetail() {
                     <Target className="size-3.5" /> Resultado buscado
                   </p>
                   <p className="mt-1.5 text-sm font-medium">{goal.outcome}</p>
+                </Card>
+              )}
+              {goal.context?.length > 0 && (
+                <Card className="p-5">
+                  <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+                    <MessageCircle className="size-3.5" /> Lo que nos contaste
+                  </p>
+                  <dl className="mt-2 space-y-2.5">
+                    {goal.context.map((c) => (
+                      <div key={c.question}>
+                        <dt className="text-xs text-fg-muted">{c.question}</dt>
+                        <dd className="text-sm">{c.answer}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 </Card>
               )}
               <Card>

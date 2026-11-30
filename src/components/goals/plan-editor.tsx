@@ -102,7 +102,7 @@ function HabitDialog({
   onSave: (h: HabitFieldValues) => void;
 }) {
   const [value, setValue] = useState<HabitFieldValues>(
-    habit ?? { title: "", description: "", minutes: 10, frequency: { type: "daily", days: [] }, difficulty: 1 },
+    habit ?? { title: "", description: "", minutes: 0, frequency: { type: "daily", days: [] }, difficulty: 1 },
   );
   const [touched, setTouched] = useState(false);
   const errors = touched ? validateHabit(value) : {};
@@ -191,9 +191,11 @@ function HabitDraftRow({
       <div className="min-w-0 flex-1">
         <InlineInput value={habit.title} onChange={(title) => onChange({ ...habit, title })} ariaLabel="Nombre del hábito" />
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-          <Badge variant="neutral">
-            <Clock /> {formatMinutes(habit.minutes)}
-          </Badge>
+          {habit.minutes > 0 && (
+            <Badge variant="neutral">
+              <Clock /> {formatMinutes(habit.minutes)}
+            </Badge>
+          )}
           <Badge variant="neutral">{frequencyLabel(habit.frequency)}</Badge>
           <button
             type="button"
@@ -326,11 +328,13 @@ function PhaseBlock({
             semanas
           </label>
           <span aria-hidden className="text-border-strong">·</span>
-          <Tooltip content="Media diaria de los hábitos de esta fase según su frecuencia semanal.">
-            <span tabIndex={0} className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Clock className="size-3.5" /> ≈ {formatMinutes(load)} al día
-            </span>
-          </Tooltip>
+          {load > 0 && (
+            <Tooltip content="Media diaria de los hábitos con duración, según su frecuencia semanal.">
+              <span tabIndex={0} className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Clock className="size-3.5" /> ≈ {formatMinutes(load)} al día
+              </span>
+            </Tooltip>
+          )}
         </div>
 
         <div className="mt-4 border-t border-border pt-3">
@@ -439,19 +443,16 @@ export function PlanEditor({
   plan,
   onChange,
   phaseStatus,
-  dailyMinutes,
 }: {
   plan: PlanDraft;
   onChange: (p: PlanDraft) => void;
   phaseStatus?: Record<string, "pending" | "active" | "completed">;
-  dailyMinutes?: number;
 }) {
   const totalWeeks = plan.phases.reduce((a, p) => a + p.durationWeeks, 0);
   const counts = plan.phases.reduce(
     (a, p) => ({ m: a.m + p.milestones.length, h: a.h + p.habits.length, a: a.a + p.actions.length }),
     { m: 0, h: 0, a: 0 },
   );
-  const firstLoad = plan.phases[0] ? Math.round(dailyLoad(plan.phases[0])) : 0;
   const setPhase = (i: number, p: PlanPhaseDraft) => onChange({ ...plan, phases: plan.phases.map((x, j) => (j === i ? p : x)) });
 
   return (
@@ -473,19 +474,14 @@ export function PlanEditor({
           <span>
             <strong className="font-semibold text-fg tabular">{counts.a}</strong> acciones
           </span>
-          {dailyMinutes ? (
-            <span className={cn(firstLoad > dailyMinutes && "text-warning-fg")}>
-              Fase 1: <strong className="font-semibold tabular">≈ {firstLoad}</strong> de {dailyMinutes} min/día
-            </span>
-          ) : null}
         </div>
         <div className="flex gap-2">
-          <Tooltip content="Reduce un 25 % la duración de todos los hábitos">
+          <Tooltip content="Reduce un 25 % la duración de los hábitos que tienen tiempo">
             <Button variant="outline" size="sm" onClick={() => onChange(scalePlan(plan, 0.75))}>
               <Feather /> Más suave
             </Button>
           </Tooltip>
-          <Tooltip content="Aumenta un 25 % la duración de todos los hábitos">
+          <Tooltip content="Aumenta un 25 % la duración de los hábitos que tienen tiempo">
             <Button variant="outline" size="sm" onClick={() => onChange(scalePlan(plan, 1.25))}>
               <Zap /> Más exigente
             </Button>

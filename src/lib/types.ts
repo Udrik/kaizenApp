@@ -21,7 +21,6 @@ export type Category =
   | "other";
 
 export type Priority = "low" | "medium" | "high";
-export type Level = "beginner" | "intermediate" | "advanced";
 /** 1 = fácil, 2 = media, 3 = exigente */
 export type Difficulty = 1 | 2 | 3;
 
@@ -46,8 +45,8 @@ export interface Goal {
   priority: Priority;
   motivation: string;
   outcome: string;
-  dailyMinutes: number;
-  level: Level;
+  /** Respuestas a las preguntas de contexto que hizo la IA al crear el objetivo */
+  context: ContextAnswer[];
   status: GoalStatus;
   planSource: PlanSource | null;
   createdAt: Timestamp;
@@ -95,6 +94,7 @@ export interface Habit {
   order: number;
   title: string;
   description: string;
+  /** Duración en minutos; 0 = sin duración fija (p. ej. «beber un vaso de agua») */
   minutes: number;
   frequency: Frequency;
   difficulty: Difficulty;
@@ -160,8 +160,6 @@ export interface Preferences {
   name: string;
   theme: ThemePreference;
   onboarded: boolean;
-  /** Minutos diarios disponibles por defecto para nuevos planes */
-  defaultDailyMinutes: number;
 }
 
 /* ------------------------------------------------------------------
@@ -174,6 +172,7 @@ export interface PlanHabitDraft {
   id?: ID;
   title: string;
   description: string;
+  /** Duración en minutos; 0 = sin duración fija (p. ej. «beber un vaso de agua») */
   minutes: number;
   frequency: Frequency;
   difficulty: Difficulty;
@@ -213,6 +212,22 @@ export interface PlanInput {
   deadline: ISODate | null;
   /** Duración total del plan en semanas */
   totalWeeks: number;
-  dailyMinutes: number;
-  level: Level;
+  /** Respuestas a las preguntas adaptadas al objetivo */
+  answers: ContextAnswer[];
+}
+
+export interface ContextAnswer {
+  question: string;
+  answer: string;
+}
+
+/** Pregunta que genera la IA para entender el objetivo concreto. */
+export interface ClarifyingQuestion {
+  id: string;
+  question: string;
+  /** Por qué se pregunta (se muestra como ayuda) */
+  hint: string;
+  options: string[];
+  /** Permite elegir varias opciones */
+  multiple: boolean;
 }

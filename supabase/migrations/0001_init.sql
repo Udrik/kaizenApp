@@ -6,8 +6,7 @@ create table if not exists public.preferences (
   user_id uuid primary key references auth.users (id) on delete cascade,
   name text not null default '',
   theme text not null default 'system' check (theme in ('light', 'dark', 'system')),
-  onboarded boolean not null default false,
-  default_daily_minutes integer not null default 30
+  onboarded boolean not null default false
 );
 
 create table if not exists public.goals (
@@ -21,8 +20,8 @@ create table if not exists public.goals (
   priority text not null check (priority in ('low','medium','high')),
   motivation text not null default '',
   outcome text not null default '',
-  daily_minutes integer not null default 30,
-  level text not null check (level in ('beginner','intermediate','advanced')),
+  -- respuestas a las preguntas de contexto: [{"question": "...", "answer": "..."}]
+  context jsonb not null default '[]',
   status text not null check (status in ('active','paused','completed','archived')),
   plan_source text check (plan_source in ('template','ai','manual')),
   created_at timestamptz not null default now(),
