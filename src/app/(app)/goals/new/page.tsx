@@ -60,12 +60,12 @@ const DRAFT_KEY = "kaizen:wizard:v2";
 const NO_DEADLINE_WEEKS = 12;
 
 const EXAMPLES: { title: string; category: Category }[] = [
-  { title: "Estudiar la Biblia en un año", category: "personal" },
   { title: "Estar más sano", category: "health" },
   { title: "Aprender inglés en 12 meses", category: "learning" },
   { title: "Ahorrar 10.000 €", category: "finance" },
   { title: "Dejar de fumar", category: "health" },
   { title: "Crear un negocio rentable", category: "projects" },
+  { title: "Leer 24 libros este año", category: "personal" },
 ];
 
 const STEPS = [
@@ -372,7 +372,7 @@ export default function NewGoalPage() {
                   id="g-title"
                   autoFocus
                   className="h-12 text-base"
-                  placeholder="p. ej. Estudiar la Biblia en un año"
+                  placeholder="p. ej. Correr una media maratón"
                   value={s.title}
                   maxLength={120}
                   aria-invalid={!!errors.title}
@@ -401,7 +401,7 @@ export default function NewGoalPage() {
                   id="g-desc"
                   rows={2}
                   maxLength={600}
-                  placeholder="p. ej. Quiero leerla entera, no solo fragmentos sueltos"
+                  placeholder="p. ej. Nunca he corrido más de 5 km seguidos"
                   value={s.description}
                   onChange={(e) => set("description", e.target.value)}
                 />
@@ -432,7 +432,7 @@ export default function NewGoalPage() {
                   autoFocus
                   rows={3}
                   maxLength={600}
-                  placeholder="p. ej. Quiero conocer a fondo mi fe."
+                  placeholder="p. ej. Quiero demostrarme que soy capaz."
                   value={s.motivation}
                   onChange={(e) => set("motivation", e.target.value)}
                 />
@@ -441,7 +441,7 @@ export default function NewGoalPage() {
                 <Input
                   id="g-out"
                   maxLength={200}
-                  placeholder="p. ej. Haber leído la Biblia completa"
+                  placeholder="p. ej. Terminar la carrera en menos de 2 h 15 min"
                   value={s.outcome}
                   onChange={(e) => set("outcome", e.target.value)}
                 />
