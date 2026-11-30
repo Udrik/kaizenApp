@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDaysISO, fmt, weekStartISO } from "@/lib/dates";
 import type { DayStat } from "@/lib/stats";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ export function ActivityHeatmap({
   today,
   onSelect,
   selected,
-  cell = 12,
+  cell: fixedCell,
 }: {
   days: DayStat[];
   today: string;
@@ -51,6 +51,21 @@ export function ActivityHeatmap({
   cell?: number;
 }) {
   const [hover, setHover] = useState<DayStat | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // En pantallas estrechas, mostrar primero las semanas más recientes.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [width, days.length]);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || fixedCell) return;
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixedCell]);
   const weeks = useMemo(() => {
     if (!days.length) return [];
     const byDate = new Map(days.map((d) => [d.date, d]));
@@ -71,6 +86,9 @@ export function ActivityHeatmap({
   }, [days]);
 
   const gap = 3;
+  // Celdas adaptadas al ancho disponible (entre 10 y 20 px).
+  const cell =
+    fixedCell ?? (width ? Math.max(10, Math.min(20, Math.floor((width - 26) / Math.max(1, weeks.length)) - gap)) : 12);
   const months = weeks.map((w, i) => {
     const first = w[0].date;
     const prev = weeks[i - 1]?.[0].date;
@@ -78,8 +96,8 @@ export function ActivityHeatmap({
   });
 
   return (
-    <div>
-      <div className="scrollbar-none overflow-x-auto pb-1">
+    <div ref={wrapRef}>
+      <div ref={scrollRef} className="scrollbar-none overflow-x-auto pb-1">
         <div className="inline-flex flex-col" style={{ gap }}>
           <div className="flex pl-6" style={{ gap }} aria-hidden>
             {months.map((m, i) => (

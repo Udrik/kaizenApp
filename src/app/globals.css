@@ -151,6 +151,10 @@
     font-feature-settings: "cv11", "ss01";
     text-rendering: optimizeLegibility;
   }
+  /* Los hijos de un grid pueden encogerse (evita desbordes con texto truncado). */
+  :where(.grid) > * {
+    min-width: 0;
+  }
   ::selection {
     background: var(--accent-soft);
     color: var(--fg);

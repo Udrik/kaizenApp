@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DIFFICULTIES } from "@/lib/constants";
 import { addDaysISO, shortDate, tsToDate } from "@/lib/dates";
 import { useStatsCtx, useToday } from "@/lib/hooks";
-import { frequencyLabel, habitAdherence, habitDays, habitStreak } from "@/lib/stats";
+import { adherenceLabel, frequencyLabel, habitAdherence, habitDays, habitStreak } from "@/lib/stats";
 import type { Habit } from "@/lib/types";
 import { formatMinutes } from "@/lib/utils";
 
@@ -54,7 +54,7 @@ export function HabitDetailDialog({
           {[
             { label: "Racha actual", value: stats.streak.current, icon: Flame },
             { label: "Mejor racha", value: stats.streak.best, icon: Trophy },
-            { label: "Últimos 30 días", value: stats.d30.scheduled ? `${Math.round(stats.d30.rate * 100)}%` : "—" },
+            { label: "Últimos 30 días", value: adherenceLabel(stats.d30) },
             { label: "Veces completado", value: stats.total },
           ].map((s) => (
             <div key={s.label} className="rounded-lg border border-border p-3">
@@ -65,7 +65,7 @@ export function HabitDetailDialog({
         </dl>
         <div className="mt-5">
           <p className="mb-2 text-sm font-medium">Historial de cumplimiento</p>
-          <ActivityHeatmap days={stats.days} today={today} cell={13} />
+          <ActivityHeatmap days={stats.days} today={today} />
           <p className="mt-2 text-xs text-fg-subtle">Creado el {shortDate(stats.created)}.</p>
         </div>
       </DialogContent>

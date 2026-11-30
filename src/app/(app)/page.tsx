@@ -198,7 +198,7 @@ export default function DashboardPage() {
           value={`${Math.round(data.trend.current.rate * 100)}%`}
           sub={
             data.trend.deltaPts === null ? (
-              "Cumplimiento semanal"
+              `${data.trend.current.done} de ${data.trend.current.scheduled} hábitos`
             ) : (
               <span className={cn("inline-flex items-center gap-1", data.trend.deltaPts >= 0 ? "text-accent" : "text-fg-muted")}>
                 {data.trend.deltaPts >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
@@ -218,7 +218,7 @@ export default function DashboardPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* Hoy */}
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 self-start lg:col-span-2">
           <CardHeader>
             <div>
               <CardTitle>Para hoy</CardTitle>
@@ -311,7 +311,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           <Card>
             <CardHeader>
               <div>

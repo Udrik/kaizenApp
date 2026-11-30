@@ -37,6 +37,7 @@ import { ProgressBar, ProgressRing } from "@/components/ui/progress";
 import { addDaysISO, capitalize, fmt, longDate } from "@/lib/dates";
 import { useStatsCtx, useToday } from "@/lib/hooks";
 import {
+  adherenceLabel,
   dayStat,
   frequencyLabel,
   globalStreak,
@@ -161,6 +162,7 @@ export default function HabitsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [detail, setDetail] = useState<Habit | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   const date = selected > today ? today : selected;
   const isToday = date === today;
@@ -347,7 +349,7 @@ export default function HabitsPage() {
                           <ProgressBar value={a.rate * 100} size="sm" label={`Constancia de ${h.title}`} />
                         </div>
                         <span className="w-9 shrink-0 text-right text-xs text-fg-muted tabular">
-                          {a.scheduled ? `${Math.round(a.rate * 100)}%` : "—"}
+                          {adherenceLabel(a)}
                         </span>
                       </button>
                     </li>
@@ -356,8 +358,16 @@ export default function HabitsPage() {
               </ul>
               {(view.paused.length > 0 || view.inactive.length > 0) && (
                 <div className="mt-4 border-t border-border pt-3">
-                  <p className="mb-1 text-xs font-medium text-fg-subtle">No activos ahora</p>
-                  <ul>
+                  <button
+                    type="button"
+                    aria-expanded={showInactive}
+                    onClick={() => setShowInactive((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-md py-1 text-xs font-medium text-fg-subtle hover:text-fg"
+                  >
+                    No activos ahora · {view.paused.length + view.inactive.length}
+                    <ChevronRight className={cn("size-3.5 transition-transform", showInactive && "rotate-90")} />
+                  </button>
+                  <ul hidden={!showInactive} className="animate-fade-in">
                     {[...view.paused, ...view.inactive].map((h) => (
                       <li key={h.id} className="flex items-center justify-between gap-2 py-1.5">
                         <button type="button" onClick={() => setDetail(h)} className="truncate text-left text-[13px] text-fg-muted hover:text-fg">

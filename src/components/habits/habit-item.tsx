@@ -100,10 +100,12 @@ export function HabitRow({
           {habit.title}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-fg-muted">
-          <span className="inline-flex items-center gap-1">
-            <Clock className="size-3" />
-            {formatMinutes(habit.minutes)}
-          </span>
+          {habit.minutes > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3" />
+              {formatMinutes(habit.minutes)}
+            </span>
+          )}
           {goal && <span className="truncate max-w-48">{goal.title}</span>}
           {showFrequency && <span>{frequencyLabel(habit.frequency)}</span>}
           {!dense && <span className="hidden sm:inline">{DIFFICULTIES[habit.difficulty].label}</span>}

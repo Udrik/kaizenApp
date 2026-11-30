@@ -941,8 +941,8 @@ function scaleHabits(specs: HabitSpec[], budget: number): PlanHabitDraft[] {
       key: uid(),
       title,
       description,
-      // hábitos sin duración explícita (p. ej. "beber agua") cuentan como 1 min
-      minutes: Math.max(1, minutes),
+      // 0 = sin duración fija (p. ej. "beber 2 litros de agua")
+      minutes: Math.max(0, minutes),
       frequency: s.frequency ?? DAILY,
       difficulty: s.difficulty ?? 2,
     };
@@ -1003,7 +1003,7 @@ export function scalePlan(plan: PlanDraft, factor: number): PlanDraft {
       ...p,
       habits: p.habits.map((h) => ({
         ...h,
-        minutes: Math.max(1, h.minutes <= 3 ? h.minutes : roundMinutes(h.minutes * factor)),
+        minutes: h.minutes <= 3 ? h.minutes : roundMinutes(h.minutes * factor),
         title: h.title.replace(/(\d+)\s*min\b/, (_, n) => `${Math.max(1, roundMinutes(parseInt(n, 10) * factor))} min`),
       })),
     })),

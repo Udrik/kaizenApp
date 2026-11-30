@@ -29,6 +29,7 @@ export function plural(n: number, one: string, many: string) {
 }
 
 export function formatMinutes(min: number): string {
+  if (min <= 0) return "Sin duración";
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);
   const m = min % 60;

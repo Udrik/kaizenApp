@@ -61,7 +61,7 @@ export function aiPlanToDraft(plan: AiPlan): PlanDraft {
           key: uid(),
           title: h.title,
           description: h.description,
-          minutes: Math.min(240, Math.max(1, h.minutes)),
+          minutes: Math.min(240, Math.max(0, h.minutes)),
           frequency: custom ? { type: "custom", days } : { type: h.frequency === "custom" ? "daily" : h.frequency, days: [] },
           difficulty: Math.min(3, Math.max(1, h.difficulty)) as Difficulty,
         };

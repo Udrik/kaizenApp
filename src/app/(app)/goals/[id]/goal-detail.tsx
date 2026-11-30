@@ -55,6 +55,7 @@ import { addDaysISO, diffDays, fmt, longDate, shortDate, weekStartISO } from "@/
 import { useStatsCtx, useToday } from "@/lib/hooks";
 import { generatePlan, type PlannerMode } from "@/lib/planner";
 import {
+  adherenceLabel,
   goalAdherence,
   goalEta,
   goalProgress,
@@ -326,7 +327,7 @@ export function GoalDetail() {
     // evolución semanal (hasta 12 semanas desde el inicio)
     const goalHabits = ctx.data.habits.filter((h) => h.goalId === goal.id);
     const firstWeek = weekStartISO(goal.startDate > today ? today : goal.startDate);
-    const weeks: { label: string; fullLabel: string; value: number; detail: string }[] = [];
+    const weeks: { label: string; fullLabel: string; value: number; detail: string; scheduled: number }[] = [];
     let ws = weekStartISO(today);
     for (let i = 0; i < 12 && ws >= firstWeek; i++) {
       const { from, to } = weekRange(ws, today);
@@ -342,6 +343,7 @@ export function GoalDetail() {
         fullLabel: `Semana del ${fmt(ws, "d 'de' MMMM")}`,
         value: pct(done, sched),
         detail: `${done} de ${sched} hábitos`,
+        scheduled: sched,
       });
       ws = addDaysISO(ws, -7);
     }
@@ -565,7 +567,7 @@ export function GoalDetail() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {data.weeks.length === 0 || data.weeks.every((w) => w.detail.endsWith(" 0 hábitos")) ? (
+                  {data.weeks.every((w) => w.scheduled === 0) ? (
                     <p className="py-10 text-center text-sm text-fg-muted">Verás tu evolución en cuanto empieces a registrar hábitos.</p>
                   ) : (
                     <BarSeries data={data.weeks} ariaLabel="Cumplimiento semanal del objetivo" />
@@ -648,7 +650,7 @@ export function GoalDetail() {
                           onToggle={() => toggle(h.id, today)}
                           actions={
                             <span className="hidden w-24 shrink-0 text-right text-xs text-fg-muted tabular sm:block">
-                              {a.scheduled ? `${Math.round(a.rate * 100)}% · 30 d` : "—"}
+                              {adherenceLabel(a) === "—" ? "Sin datos aún" : `${adherenceLabel(a)} · 30 d`}
                               {!scheduledToday && <span className="block text-fg-subtle">hoy no toca</span>}
                             </span>
                           }

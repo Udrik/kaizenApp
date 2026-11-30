@@ -17,7 +17,7 @@ export interface HabitFieldValues {
 export function validateHabit(v: HabitFieldValues) {
   const errors: Partial<Record<keyof HabitFieldValues, string>> = {};
   if (v.title.trim().length < 2) errors.title = "Escribe un nombre concreto para el hábito.";
-  if (!Number.isFinite(v.minutes) || v.minutes < 1 || v.minutes > 480) errors.minutes = "Entre 1 y 480 minutos.";
+  if (!Number.isFinite(v.minutes) || v.minutes < 0 || v.minutes > 480) errors.minutes = "Entre 0 y 480 minutos.";
   if (v.frequency.type === "custom" && v.frequency.days.length === 0) errors.frequency = "Elige al menos un día.";
   return errors;
 }
@@ -104,12 +104,12 @@ export function HabitFields({
         />
       </Field>
       <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
-        <Field label="Minutos" htmlFor={`${idPrefix}-min`} error={errors.minutes}>
+        <Field label="Minutos" htmlFor={`${idPrefix}-min`} error={errors.minutes} hint="0 = sin duración fija">
           <Input
             id={`${idPrefix}-min`}
             type="number"
             inputMode="numeric"
-            min={1}
+            min={0}
             max={480}
             value={Number.isFinite(value.minutes) ? value.minutes : ""}
             aria-invalid={!!errors.minutes}

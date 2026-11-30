@@ -300,7 +300,7 @@ export function goalEta(goal: Goal, progress: GoalProgress, today = todayISO()):
   if (progress.total === 0) return { date: null, vsDeadline: null, reason: "Añade hitos o acciones para estimar" };
   const elapsed = diffDays(today, goal.startDate);
   if (elapsed < 7 || progress.done < 2) {
-    return { date: null, vsDeadline: null, reason: "Necesitamos algo más de actividad para estimarla" };
+    return { date: null, vsDeadline: null, reason: "Faltan datos para estimarla" };
   }
   const remaining = progress.total - progress.done;
   if (remaining <= 0) return { date: today, vsDeadline: null, reason: null };
@@ -350,14 +350,18 @@ export function upcomingMilestones(data: StatsData, limit = 4) {
 export function weekTrend(ctx: Ctx, today = todayISO()) {
   const ws = weekStartISO(today);
   const current = weekStat(ctx, ws, today);
-  // semana anterior comparada hasta el mismo día de la semana
-  const dayIndex = diffDays(today, ws);
+  // Comparación justa: sólo días ya cerrados (hasta ayer) frente a los mismos
+  // días de la semana anterior. El lunes todavía no hay nada que comparar.
+  const closedDays = diffDays(today, ws);
+  if (closedDays === 0) return { current, prev: null, deltaPts: null };
+  const yesterday = addDaysISO(today, -1);
+  const closed = sumStats(dayStats(ctx, ws, yesterday));
   const prevStart = addDaysISO(ws, -7);
-  const prev = sumStats(dayStats(ctx, prevStart, addDaysISO(prevStart, dayIndex)));
+  const prev = sumStats(dayStats(ctx, prevStart, addDaysISO(prevStart, closedDays - 1)));
   return {
     current,
     prev,
-    deltaPts: prev.scheduled ? Math.round((current.rate - prev.rate) * 100) : null,
+    deltaPts: prev.scheduled && closed.scheduled ? Math.round((closed.rate - prev.rate) * 100) : null,
   };
 }
 
@@ -396,4 +400,10 @@ export function inactiveReason(h: Habit, ctx: Ctx): string {
   if (p?.status === "pending") return `Fase ${p.order + 1}`;
   if (p?.status === "completed") return "Fase terminada";
   return "Inactivo";
+}
+
+/** Porcentaje de constancia legible; "—" mientras no haya datos suficientes. */
+export function adherenceLabel(a: { scheduled: number; done: number; rate: number }) {
+  if (a.scheduled === 0 || (a.scheduled === 1 && a.done === 0)) return "—";
+  return `${Math.round(a.rate * 100)}%`;
 }

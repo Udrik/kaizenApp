@@ -34,6 +34,9 @@ import { cn, formatMinutes, uid } from "@/lib/utils";
 import { HabitFields, validateHabit, type HabitFieldValues } from "@/components/habits/habit-fields";
 
 /* Input en línea: parece texto hasta que se edita. */
+const inlineBase =
+  "w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 -mx-1.5 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle hover:border-border focus:border-accent focus:bg-surface focus:ring-2 focus:ring-ring/30";
+
 function InlineInput({
   value,
   onChange,
@@ -41,6 +44,7 @@ function InlineInput({
   className,
   ariaLabel,
   autoFocus,
+  multiline,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -48,7 +52,21 @@ function InlineInput({
   className?: string;
   ariaLabel: string;
   autoFocus?: boolean;
+  multiline?: boolean;
 }) {
+  if (multiline) {
+    return (
+      <textarea
+        value={value}
+        rows={1}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        maxLength={300}
+        className={cn(inlineBase, "field-sizing-content resize-none leading-snug", className)}
+      />
+    );
+  }
   return (
     <input
       value={value}
@@ -57,10 +75,7 @@ function InlineInput({
       placeholder={placeholder}
       aria-label={ariaLabel}
       maxLength={140}
-      className={cn(
-        "w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 -mx-1.5 text-sm text-fg outline-none transition-colors placeholder:text-fg-subtle hover:border-border focus:border-accent focus:bg-surface focus:ring-2 focus:ring-ring/30",
-        className,
-      )}
+      className={cn(inlineBase, className)}
     />
   );
 }
@@ -271,6 +286,7 @@ function PhaseBlock({
               onChange={(description) => onChange({ ...phase, description })}
               ariaLabel={`Descripción de la fase ${index + 1}`}
               placeholder="Añade una descripción"
+              multiline
               className="text-[13px] text-fg-muted"
             />
           </div>
