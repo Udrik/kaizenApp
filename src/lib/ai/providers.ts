@@ -12,7 +12,7 @@ import { z } from "zod";
 
 export type ProviderId = "gemini" | "anthropic";
 
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 export const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 
 export function activeProvider(): ProviderId | null {
@@ -66,8 +66,8 @@ function toGeminiSchema(schema: z.ZodType) {
   return json;
 }
 
-/** Modelos de reserva si el principal está saturado (503/500). */
-const GEMINI_FALLBACKS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash")
+/** Modelos de reserva si el principal está saturado (503), sin cuota (429) o retirado (404). Cada modelo tiene su propia cuota gratuita. */
+const GEMINI_FALLBACKS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-flash-latest,gemini-3.5-flash")
   .split(",")
   .map((m) => m.trim())
   .filter(Boolean);
@@ -144,8 +144,8 @@ async function geminiJson<T>({ system, prompt, schema, maxOutputTokens = 16000, 
             await sleep(1500 * (attempt + 1));
             continue;
           }
-          // Modelo retirado o no disponible para la cuenta: probar el siguiente.
-          if (error.status === 404) break;
+          // Sin cuota, retirado o no disponible para la cuenta: probar el siguiente.
+          if (error.status === 429 || error.status === 404) break;
           throw geminiError(error);
         }
         console.error("Error de conexión con Gemini", error);

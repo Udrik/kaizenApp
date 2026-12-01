@@ -81,7 +81,7 @@ Copia `.env.example` como `.env.local`.
 2. Define `GEMINI_API_KEY` en el servidor (en Vercel: Settings → Environment Variables) y vuelve a desplegar.
 3. Comprueba el estado en Configuración → Integraciones (o `GET /api/plan`).
 
-Modelo por defecto: `gemini-flash-latest` (cámbialo con `GEMINI_MODEL`). El plan gratuito tiene límites diarios que Google no publica de forma fija; crear un objetivo gasta 2 peticiones.
+Modelo por defecto: `gemini-3.6-flash` (cámbialo con `GEMINI_MODEL`); si está saturado o sin cuota se prueban `gemini-flash-latest` y `gemini-3.5-flash` (`GEMINI_FALLBACK_MODELS`). Cada modelo tiene su propia cuota gratuita diaria (Gemini 3.8 Flash: 20 peticiones/día, según la respuesta de la propia API); crear un objetivo gasta 2.
 
 Alternativa de pago: `ANTHROPIC_API_KEY` (Claude). Si hay dos claves, `AI_PROVIDER=gemini|anthropic` decide.
 
