@@ -50,7 +50,7 @@ CALIDAD
 - Específico y medible. Prohibido lo genérico: «esfuérzate», «sé constante», «mantén la motivación», «cree en ti», «ten paciencia», «organízate mejor».
 - Coherente con todo lo que ha contado la persona: objetivo, motivación, resultado buscado y respuestas.
 - Salud: nada de dietas extremas ni consejos médicos. Si el objetivo toca salud física o mental, medicación o una condición previa, incluye como acción consultar con un profesional cuando sea pertinente.
-- Títulos breves (máximo 60 caracteres) y descripciones de una frase práctica: cómo hacerlo para que cueste poco empezar.
+- Títulos breves (máximo 60 caracteres), sin numerar las fases («Fase 1:» lo pone la app), y descripciones de una frase práctica: cómo hacerlo para que cueste poco empezar. La descripción no puede contradecir el título ni la duración.
 - Español de España, tuteo.`;
 
 function dateEs(iso: string) {

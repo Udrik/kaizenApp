@@ -106,7 +106,8 @@ export function aiPlanToDraft(plan: AiPlan, totalWeeks: number): PlanDraft {
     source: "ai",
     phases: phases.map((p, i) => ({
       key: uid(),
-      title: p.title.trim(),
+      // El modelo a veces repite «Fase 1:» dentro del título; la app ya numera.
+      title: p.title.replace(/^\s*fase\s*\d+\s*[:.\-–—]\s*/i, "").trim() || p.title.trim(),
       description: p.description.trim(),
       durationWeeks: weeks[i],
       milestones: p.milestones.slice(0, 8).map((m) => ({ key: uid(), title: m.title.trim(), description: m.description.trim() })),
