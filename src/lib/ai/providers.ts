@@ -7,7 +7,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { ApiError, GoogleGenAI } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 
 export type ProviderId = "gemini" | "anthropic";
@@ -49,6 +49,8 @@ interface JsonRequest<T> {
   prompt: string;
   schema: z.ZodType<T>;
   maxOutputTokens?: number;
+  /** Cuánto debe razonar el modelo: menos es más rápido. */
+  thinking?: "low" | "medium" | "high";
 }
 
 export interface JsonResult<T> {
@@ -64,57 +66,103 @@ function toGeminiSchema(schema: z.ZodType) {
   return json;
 }
 
-async function geminiJson<T>({ system, prompt, schema, maxOutputTokens = 16000 }: JsonRequest<T>): Promise<JsonResult<T>> {
+/** Modelos de reserva si el principal está saturado (503/500). */
+const GEMINI_FALLBACKS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function geminiError(error: ApiError): AiError {
+  const msg = error.message ?? "";
+  if (error.status === 429) {
+    console.error("Gemini: límite alcanzado", msg.slice(0, 300));
+    return new AiError("Se ha alcanzado el límite gratuito de la IA. Espera un minuto o crea el plan a mano.", 429);
+  }
+  if (/API key|API_KEY/i.test(msg) || error.status === 401 || error.status === 403) {
+    return new AiError("La clave de Gemini no es válida o no tiene permiso para usar el modelo.", 401);
+  }
+  if (error.status >= 500) return new AiError("La IA está saturada en este momento. Prueba de nuevo en unos minutos.", 503);
+  if (error.status === 404) return new AiError("Ningún modelo de IA configurado está disponible.", 502);
+  console.error("Gemini rechazó la petición", error.status, msg.slice(0, 500));
+  return new AiError(`El servicio de IA rechazó la petición (${error.status}).`, 502);
+}
+
+async function geminiJson<T>({ system, prompt, schema, maxOutputTokens = 16000, thinking }: JsonRequest<T>): Promise<JsonResult<T>> {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const models = [GEMINI_MODEL, ...GEMINI_FALLBACKS.filter((m) => m !== GEMINI_MODEL)];
+  const jsonSchema = toGeminiSchema(schema);
   let lastError: unknown;
-  // Un reintento si la respuesta no cumple el esquema.
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await ai.models.generateContent({
-        model: GEMINI_MODEL,
-        contents: prompt,
-        config: {
-          systemInstruction: system,
-          responseMimeType: "application/json",
-          responseJsonSchema: toGeminiSchema(schema),
-          maxOutputTokens,
-        },
-      });
-      const text = res.text;
-      if (!text) {
-        const reason = res.candidates?.[0]?.finishReason;
-        if (reason === "SAFETY" || reason === "PROHIBITED_CONTENT") {
-          throw new AiError("El modelo no ha podido responder a este objetivo. Prueba a reformularlo.", 422);
+  let invalidOutputs = 0;
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    // Hasta 2 intentos por modelo: saturación momentánea o salida que no cumple el esquema.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction: system,
+            responseMimeType: "application/json",
+            responseJsonSchema: jsonSchema,
+            maxOutputTokens,
+            ...(thinking
+              ? { thinkingConfig: { thinkingLevel: thinking === "low" ? ThinkingLevel.LOW : thinking === "medium" ? ThinkingLevel.MEDIUM : ThinkingLevel.HIGH } }
+              : {}),
+          },
+        });
+        const text = res.text;
+        if (!text) {
+          const reason = res.candidates?.[0]?.finishReason;
+          if (reason === "SAFETY" || reason === "PROHIBITED_CONTENT") {
+            throw new AiError("El modelo no ha podido responder a este objetivo. Prueba a reformularlo.", 422);
+          }
+          lastError = new Error(`Respuesta vacía (${reason ?? "sin motivo"})`);
+          invalidOutputs++;
+          continue;
         }
-        throw new AiError("El modelo no devolvió respuesta. Inténtalo de nuevo.");
-      }
-      const parsed = schema.safeParse(JSON.parse(text));
-      if (parsed.success) return { data: parsed.data, model: res.modelVersion ?? GEMINI_MODEL };
-      lastError = parsed.error;
-    } catch (error) {
-      if (error instanceof AiError) throw error;
-      if (error instanceof ApiError) {
-        if (error.status === 429) throw new AiError("Se ha alcanzado el límite gratuito de la IA. Prueba más tarde o crea el plan a mano.", 429);
-        if (error.status === 400 || error.status === 401 || error.status === 403) {
-          throw new AiError(`La clave de Gemini no es válida o no tiene acceso al modelo (${error.status}).`, 401);
+        let raw: unknown;
+        try {
+          raw = JSON.parse(text);
+        } catch (e) {
+          lastError = e;
+          invalidOutputs++;
+          continue;
         }
-        if (error.status === 404) throw new AiError(`El modelo «${GEMINI_MODEL}» no está disponible.`, 502);
-        throw new AiError(`Error del servicio de IA (${error.status}).`, 502);
+        const parsed = schema.safeParse(raw);
+        if (parsed.success) return { data: parsed.data, model: res.modelVersion ?? model };
+        lastError = parsed.error;
+        invalidOutputs++;
+      } catch (error) {
+        if (error instanceof AiError) throw error;
+        if (error instanceof ApiError) {
+          lastError = error;
+          if (error.status >= 500) {
+            await sleep(1500 * (attempt + 1));
+            continue;
+          }
+          // Modelo retirado o no disponible para la cuenta: probar el siguiente.
+          if (error.status === 404) break;
+          throw geminiError(error);
+        }
+        console.error("Error de conexión con Gemini", error);
+        throw new AiError("No se pudo conectar con el servicio de IA.");
       }
-      if (error instanceof SyntaxError) {
-        lastError = error;
-        continue;
-      }
-      throw new AiError("No se pudo conectar con el servicio de IA.");
     }
   }
-  console.error("Respuesta de Gemini no válida", lastError);
-  throw new AiError("La respuesta de la IA llegó incompleta. Inténtalo de nuevo.");
+  console.error("Gemini no devolvió una respuesta válida", lastError);
+  if (lastError instanceof ApiError) throw geminiError(lastError);
+  throw new AiError(
+    invalidOutputs ? "La respuesta de la IA llegó incompleta. Inténtalo de nuevo." : "No se pudo generar la respuesta.",
+  );
 }
 
 /* ------------------------------ Anthropic ------------------------------ */
 
-async function anthropicJson<T>({ system, prompt, schema, maxOutputTokens = 16000 }: JsonRequest<T>): Promise<JsonResult<T>> {
+async function anthropicJson<T>({ system, prompt, schema, maxOutputTokens = 16000, thinking = "medium" }: JsonRequest<T>): Promise<JsonResult<T>> {
   const client = new Anthropic();
   try {
     const response = await client.beta.messages.parse({
@@ -122,7 +170,7 @@ async function anthropicJson<T>({ system, prompt, schema, maxOutputTokens = 1600
       max_tokens: maxOutputTokens,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: betaZodOutputFormat(schema) },
+      output_config: { effort: thinking, format: betaZodOutputFormat(schema) },
       system,
       messages: [{ role: "user", content: prompt }],
     });

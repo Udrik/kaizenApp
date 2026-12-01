@@ -5,11 +5,12 @@
  *   npm run eval:ia -- 1 3     # sólo los objetivos 1 y 3
  *
  * Requiere GEMINI_API_KEY (o ANTHROPIC_API_KEY). Gasta 2 peticiones por objetivo.
+ * Detrás de un proxy HTTPS, Node necesita NODE_USE_ENV_PROXY=1.
  * Escribe el informe en docs/evaluacion-ia.md.
  */
 import { writeFileSync } from "node:fs";
 import { PLAN_SYSTEM, planPrompt, QUESTIONS_SYSTEM, questionsPrompt } from "../src/lib/ai/prompts";
-import { generateJson, providerInfo } from "../src/lib/ai/providers";
+import { AiError, generateJson, providerInfo } from "../src/lib/ai/providers";
 import { AiPlanSchema, AiQuestionsSchema, type QuestionsInput } from "../src/lib/planner/schema";
 import type { Category } from "../src/lib/types";
 
@@ -36,6 +37,19 @@ const CASES: Case[] = [
 
 const GENERIC = /esfu[eé]rzate|s[eé] constante|mant[eé]n la motivaci[oó]n|mantente motivad|cree en ti|ten paciencia|organ[ií]zate mejor/i;
 
+/** El plan gratuito limita peticiones por minuto: espera y reintenta. */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e instanceof AiError) || e.status !== 429 || i >= 2) throw e;
+      process.stdout.write("(límite por minuto, espero 65 s) ");
+      await new Promise((r) => setTimeout(r, 65_000));
+    }
+  }
+}
+
 function addWeeks(iso: string, w: number) {
   const d = new Date(`${iso}T00:00:00`);
   d.setDate(d.getDate() + w * 7);
@@ -49,6 +63,12 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const out: string[] = [`# Evaluación de la IA del planificador`, ``, `Fecha: ${today} · Proveedor: ${info.provider} · Modelo pedido: ${info.model}`, ``];
   const summary: string[] = [];
+  // Guarda el informe tras cada objetivo para no perder nada si algo falla.
+  const write = () =>
+    writeFileSync(
+      "docs/evaluacion-ia.md",
+      [...out.slice(0, 4), `| # | Objetivo | Preguntas | Fases | Hábitos sin duración | Tiempo | Avisos |`, `|---|---|---|---|---|---|---|`, ...summary, ``, ...out.slice(4)].join("\n"),
+    );
 
   for (const [i, c] of CASES.entries()) {
     if (only.length && !only.includes(i + 1)) continue;
@@ -58,14 +78,29 @@ async function main() {
     };
     process.stdout.write(`${i + 1}. ${c.title} … `);
     const t0 = Date.now();
-    const q = await generateJson({ system: QUESTIONS_SYSTEM, prompt: questionsPrompt(input), schema: AiQuestionsSchema, maxOutputTokens: 4000 });
+    let q, p;
+    try {
+      q = await withRetry(() => generateJson({ system: QUESTIONS_SYSTEM, prompt: questionsPrompt(input), schema: AiQuestionsSchema, maxOutputTokens: 4000, thinking: "low" }));
+    } catch (e) {
+      console.log("ERROR:", e instanceof Error ? e.message : e);
+      summary.push(`| ${i + 1} | ${c.title} | — | — | — | — | error: ${e instanceof Error ? e.message : e} |`);
+      write();
+      continue;
+    }
     const t1 = Date.now();
     // Respuestas: primera opción de cada pregunta + contexto de la persona
     const answers = [
       ...q.data.questions.map((x) => ({ question: x.question, answer: x.options[0] ?? "" })),
       { question: "Algo más que debamos saber", answer: c.persona },
     ];
-    const p = await generateJson({ system: PLAN_SYSTEM, prompt: planPrompt({ ...input, answers }), schema: AiPlanSchema, maxOutputTokens: 16000 });
+    try {
+      p = await withRetry(() => generateJson({ system: PLAN_SYSTEM, prompt: planPrompt({ ...input, answers }), schema: AiPlanSchema, maxOutputTokens: 16000 }));
+    } catch (e) {
+      console.log("ERROR:", e instanceof Error ? e.message : e);
+      summary.push(`| ${i + 1} | ${c.title} | ${q.data.questions.length} | — | — | — | error: ${e instanceof Error ? e.message : e} |`);
+      write();
+      continue;
+    }
     const t2 = Date.now();
     const plan = p.data;
 
@@ -107,10 +142,9 @@ async function main() {
       out.push(``);
     }
     out.push(`**Comprobaciones automáticas:** ${issues.length ? issues.join("; ") : "sin avisos"}`, ``, `---`, ``);
+    write();
   }
-
-  out.splice(4, 0, `| # | Objetivo | Preguntas | Fases | Hábitos sin duración | Tiempo | Avisos |`, `|---|---|---|---|---|---|---|`, ...summary, ``);
-  writeFileSync("docs/evaluacion-ia.md", out.join("\n"));
+  write();
   console.log("\nInforme: docs/evaluacion-ia.md");
 }
 

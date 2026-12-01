@@ -10,6 +10,7 @@ export async function generateQuestions(input: QuestionsInput) {
     prompt: questionsPrompt(input),
     schema: AiQuestionsSchema,
     maxOutputTokens: 4000,
+    thinking: "low",
   });
   return { ...normalizeQuestions(data), model };
 }
